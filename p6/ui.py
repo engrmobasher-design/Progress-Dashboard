@@ -52,14 +52,15 @@ section[data-testid="stSidebar"] .block-container {{ padding-top: 1rem; }}
 .chip.ok {{ background:#CDEBD5; color:#14532d; border-color:#CDEBD5; }}
 
 /* ---- kpi cards */
-.kpi {{ background:#fff; border:1px solid var(--line); border-top:4px solid var(--accent,{NAVY}); border-radius:12px;
-  padding:12px 16px 12px; box-shadow:0 1px 3px rgba(16,24,40,.06); height:100%; min-height:98px; }}
+.kpi, .hero {{ position:relative; overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:12px;
+  box-shadow:0 1px 3px rgba(16,24,40,.06); }}
+.kpi::before, .hero::before {{ content:""; position:absolute; left:0; top:0; bottom:0; width:6px; background:var(--accent,{NAVY}); }}
+.kpi {{ padding:12px 16px 12px 22px; height:100%; min-height:98px; }}
 .kpi .l {{ font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }}
 .kpi .v {{ font-size:1.9rem; font-weight:750; color:var(--ink); line-height:1.15; margin-top:2px; }}
 .kpi .v small {{ font-size:.95rem; font-weight:600; color:var(--mute); }}
 .kpi .s {{ font-size:.78rem; color:var(--mute); margin-top:2px; }}
-.hero {{ background:#fff; border:1px solid var(--line); border-top:4px solid {BLUE}; border-radius:12px; padding:12px 18px 14px;
-  box-shadow:0 1px 3px rgba(16,24,40,.06); min-height:98px; }}
+.hero {{ padding:12px 18px 14px 24px; min-height:98px; }}
 .hero .top {{ display:flex; justify-content:space-between; align-items:center; }}
 .hero .l {{ font-size:.72rem; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); }}
 .pill {{ padding:2px 10px; border-radius:999px; font-size:.76rem; font-weight:700; color:#fff; }}
@@ -74,6 +75,11 @@ section[data-testid="stSidebar"] .block-container {{ padding-top: 1rem; }}
 .sec .t {{ font-size:1.08rem; font-weight:700; color:var(--navy); }}
 .sec .c {{ font-size:.8rem; color:var(--mute); margin-top:1px; }}
 
+/* ---- chrome: hide Deploy, compact expander for data notes */
+[data-testid="stAppDeployButton"], .stAppDeployButton {{ display:none !important; }}
+div[data-testid="stExpander"] {{ background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 1px 3px rgba(16,24,40,.05); }}
+div[data-testid="stExpander"] summary {{ font-weight:600; color:var(--navy); }}
+
 /* ---- tabs */
 div[data-baseweb="tab-list"] {{ gap:2px; border-bottom:2px solid var(--line); }}
 button[role="tab"] {{ padding:9px 16px; font-weight:600; color:var(--mute); border-radius:8px 8px 0 0; }}
@@ -86,7 +92,40 @@ div[data-testid="stPlotlyChart"], div[data-testid="stDataFrame"] {{ background:#
 div[data-testid="stAlert"] {{ border-radius:10px; }}
 .stDownloadButton button, .stButton button[kind="primary"] {{ background:{NAVY}; color:#fff; border:0; border-radius:8px; font-weight:600; }}
 .stDownloadButton button:hover, .stButton button[kind="primary"]:hover {{ background:#1E4A82; color:#fff; }}
+.msgs {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:10px; }}
+.msg {{ background:#fff; border:1px solid var(--line); border-left:5px solid var(--c); border-radius:10px; padding:11px 15px;
+  font-size:.9rem; line-height:1.45; color:var(--ink); box-shadow:0 1px 3px rgba(16,24,40,.05); }}
+.msg.bad {{ --c:{BAD}; }} .msg.warn {{ --c:{WARN}; }} .msg.good {{ --c:{GOOD}; }} .msg.info {{ --c:{BLUE}; }}
 .foot {{ color:var(--mute); font-size:.74rem; text-align:center; margin-top:28px; }}
+
+/* ---- header v2 */
+.hx {{ position:relative; overflow:hidden; border-radius:16px; color:#fff; padding:20px 26px 18px; margin-bottom:14px;
+  background:radial-gradient(1200px 300px at 100% -20%, rgba(94,160,255,.35), transparent 60%), linear-gradient(110deg,#0F2748 0%,#17406F 60%,#1E5391 100%);
+  box-shadow:0 8px 24px rgba(15,39,72,.25); }}
+.hx::after {{ content:""; position:absolute; right:-60px; bottom:-90px; width:260px; height:260px; border-radius:50%; border:30px solid rgba(255,255,255,.05); }}
+.hx-top {{ display:flex; justify-content:space-between; align-items:flex-start; gap:18px; flex-wrap:wrap; position:relative; z-index:1; }}
+.hx .eyebrow {{ font-size:.68rem; letter-spacing:.18em; text-transform:uppercase; color:#9CC4F5; font-weight:700; }}
+.hx h1 {{ margin:3px 0 2px; padding:0; font-size:1.85rem; line-height:1.15; font-weight:780; color:#fff; letter-spacing:-.01em; }}
+.hx .sub {{ font-size:.86rem; color:#C9DBF2; }}
+.hx-status {{ display:flex; align-items:center; gap:12px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.22);
+  backdrop-filter:blur(4px); border-radius:12px; padding:10px 16px; }}
+.hx-status .ring {{ width:12px; height:12px; border-radius:50%; box-shadow:0 0 0 5px rgba(255,255,255,.12); }}
+.hx-status .k {{ font-size:.64rem; letter-spacing:.14em; text-transform:uppercase; color:#B9D1EE; font-weight:700; }}
+.hx-status .v {{ font-size:1.2rem; font-weight:760; line-height:1.15; }}
+.hx-status .v small {{ font-size:.82rem; font-weight:600; opacity:.9; }}
+.tline {{ position:relative; z-index:1; margin:22px 4px 6px; }}
+.tline .track {{ height:8px; border-radius:6px; background:rgba(255,255,255,.18); position:relative; }}
+.tline .fill {{ position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:linear-gradient(90deg,#5EA0FF,#9CC9FF); }}
+.tline .mark {{ position:absolute; top:-5px; width:18px; height:18px; margin-left:-9px; border-radius:50%; background:#fff; border:4px solid #2F7BEA; box-shadow:0 2px 6px rgba(0,0,0,.35); }}
+.tline .tag {{ position:absolute; top:-30px; transform:translateX(-50%); white-space:nowrap; font-size:.72rem; font-weight:700; background:#fff; color:#14325C;
+  padding:2px 9px; border-radius:999px; box-shadow:0 2px 6px rgba(0,0,0,.25); }}
+.tline .ends {{ display:flex; justify-content:space-between; margin-top:9px; font-size:.74rem; color:#C9DBF2; }}
+.tline .ends b {{ color:#fff; }}
+.tiles {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-top:14px; position:relative; z-index:1; }}
+.tile {{ background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.16); border-radius:10px; padding:8px 12px; }}
+.tile .k {{ font-size:.64rem; letter-spacing:.12em; text-transform:uppercase; color:#A9C6E8; font-weight:700; }}
+.tile .v {{ font-size:1.02rem; font-weight:700; margin-top:1px; }}
+.hx .chips {{ position:relative; z-index:1; margin-top:12px; }}
 </style>
 """
 
@@ -125,29 +164,42 @@ def hero(planned: float, actual: float, sv: float, spi: float, rag: str) -> str:
                 f'<span class="p">{fmt(v, 1, "%")}</span></div>')
 
     accent = RAG_ACCENT.get(rag, GREY)
-    return (f'<div class="hero" style="border-top-color:{accent}"><div class="top"><span class="l">Overall weighted progress</span>'
+    return (f'<div class="hero" style="--accent:{accent}"><div class="top"><span class="l">Overall weighted progress</span>'
             f'<span class="pill" style="background:{accent}">{_e(rag)} · {fmt(sv, 1, " pp")} · SPI {fmt(spi, 2)}</span></div>'
             f'{bar("Planned", planned, BLUE)}{bar("Actual", actual, ORANGE)}</div>')
 
 
 def header(name: str, info: dict, dd: pd.Timestamp, rag: str, sv: float, chips: list[tuple[str, str]]) -> str:
     start, finish = info.get("plan_start"), info.get("scheduled_finish")
-    meta = [] if rag == "n/a" else [f"Data date <b>{dd:%d %b %Y}</b>"]
-    tl = ""
-    if start is not None and finish is not None and not pd.isna(start) and not pd.isna(finish):
-        meta.insert(0, f"Programme {start:%d %b %Y} → {finish:%d %b %Y}")
-        total = (finish - start).days
-        pct = 100 * (dd - start).days / total if total > 0 else 0
-        pct = max(0, min(100, pct))
-        tl = (f'<div class="tl"><div class="lab"><span>Time elapsed {pct:.0f}% of programme duration</span>'
-              f'<span>{max(0, (finish.normalize() - dd).days):,} days to scheduled finish</span></div>'
-              f'<div class="bar"><i style="width:{pct:.1f}%"></i></div></div>')
-    if info.get("export_version"):
-        meta.append(f"P6 export v{_e(info['export_version'])}")
-    color = RAG_ACCENT.get(rag, GREY)
-    badge = "" if rag == "n/a" else (f'<div class="rag"><div class="k">Schedule status</div><div class="v"><span class="dot" style="background:{color}"></span>'
-             f'{_e(rag)} ({fmt(sv, 1, " pp")})</div></div>')
+    has_prog = start is not None and finish is not None and not pd.isna(start) and not pd.isna(finish)
+    landing = rag == "n/a"
+    sub = "" if landing else (f"{start:%d %b %Y} → {finish:%d %b %Y}" if has_prog else f"Data date {dd:%d %b %Y}")
+    status = ""
+    if not landing:
+        color = RAG_ACCENT.get(rag, GREY)
+        status = (f'<div class="hx-status"><span class="ring" style="background:{color}"></span><div><div class="k">Schedule status</div>'
+                  f'<div class="v">{_e(rag)} <small>{_e(fmt(sv, 1, " pp"))} vs plan</small></div></div></div>')
+    tline, tiles = "", ""
+    if has_prog and not landing:
+        total = max((finish - start).days, 1)
+        pct = max(0.0, min(100.0, 100 * (dd - start).days / total))
+        left_days = max(0, (finish.normalize() - dd).days)
+        tline = (f'<div class="tline"><div class="track"><div class="fill" style="width:{pct:.1f}%"></div>'
+                 f'<div class="tag" style="left:{min(max(pct, 9), 91):.1f}%">Data date · {dd:%d %b %Y} · {pct:.0f}% elapsed</div>'
+                 f'<div class="mark" style="left:{pct:.1f}%"></div></div>'
+                 f'<div class="ends"><span>Start <b>{start:%d %b %Y}</b></span><span><b>{left_days:,}</b> days remaining</span>'
+                 f'<span>Finish <b>{finish:%d %b %Y}</b></span></div></div>')
+        dur_m = total / 30.44
+        items = [("Data date", f"{dd:%d %b %Y}"), ("Programme", f"{dur_m:.0f} months"), ("Time elapsed", f"{pct:.0f}%"),
+                 ("Remaining", f"{left_days:,} days")]
+        if info.get("export_version"):
+            items.append(("P6 export", f"v{info['export_version']}"))
+        tiles = '<div class="tiles">' + "".join(f'<div class="tile"><div class="k">{_e(k)}</div><div class="v">{_e(v)}</div></div>' for k, v in items) + "</div>"
     chip_html = "".join(f'<span class="chip {k}">{_e(t)}</span>' for k, t in chips)
-    return (f'<div class="hdr"><div class="hdr-top"><div><div class="eyebrow">Project progress dashboard</div>'
-            f'<h1>{_e(name)}</h1><div class="meta">{" &nbsp;·&nbsp; ".join(meta)}</div></div>{badge}</div>{tl}'
-            f'<div class="chips">{chip_html}</div></div>')
+    return (f'<div class="hx"><div class="hx-top"><div><div class="eyebrow">Project progress dashboard</div><h1>{_e(name)}</h1>'
+            f'<div class="sub">{_e(sub)}</div></div>{status}</div>{tline}{tiles}<div class="chips">{chip_html}</div></div>')
+
+
+def insight_cards(cards: list[tuple[str, str]]) -> str:
+    """cards: (kind, html) - html must already be escaped by the caller."""
+    return '<div class="msgs">' + "".join(f'<div class="msg {k}">{h}</div>' for k, h in cards) + "</div>"
