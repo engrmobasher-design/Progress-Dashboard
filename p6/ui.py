@@ -6,8 +6,8 @@ import html
 import numpy as np
 import pandas as pd
 
-NAVY, BLUE, ORANGE = "#14325C", "#4C78A8", "#F58518"
-GOOD, WARN, BAD, GREY = "#2E8B57", "#E8A33D", "#D64545", "#8A94A6"
+NAVY, BLUE, ORANGE = "#14325C", "#257DE0", "#F47230"
+GOOD, WARN, BAD, GREY = "#0AAC23", "#F2A600", "#DC3C3D", "#8A94A6"
 RAG_ACCENT = {"Behind": BAD, "Watch": WARN, "On Track": GOOD, "Ahead": GOOD, "Complete": GOOD, "n/a": GREY}
 
 CSS = f"""
@@ -81,9 +81,9 @@ div[data-testid="stExpander"] {{ background:#fff; border:1px solid var(--line); 
 div[data-testid="stExpander"] summary {{ font-weight:600; color:var(--navy); }}
 
 /* ---- tabs */
-div[data-baseweb="tab-list"] {{ gap:2px; border-bottom:2px solid var(--line); }}
-button[role="tab"] {{ padding:9px 16px; font-weight:600; color:var(--mute); border-radius:8px 8px 0 0; }}
-button[role="tab"][aria-selected="true"] {{ color:var(--navy); background:#fff; }}
+div[role="tablist"] {{ gap:2px; border-bottom:2px solid var(--line); }}
+[role="tab"] {{ padding:9px 16px; font-weight:600; color:var(--mute); border-radius:8px 8px 0 0; }}
+[role="tab"][aria-selected="true"] {{ color:var(--navy); background:#fff; }}
 div[data-baseweb="tab-highlight"] {{ background:{NAVY}; height:3px; }}
 
 /* ---- cards for charts / tables */
@@ -126,6 +126,26 @@ div[data-testid="stAlert"] {{ border-radius:10px; }}
 .tile .k {{ font-size:.64rem; letter-spacing:.12em; text-transform:uppercase; color:#A9C6E8; font-weight:700; }}
 .tile .v {{ font-size:1.02rem; font-weight:700; margin-top:1px; }}
 .hx .chips {{ position:relative; z-index:1; margin-top:12px; }}
+
+/* ---- polish v3 */
+.kpi {{ transition:box-shadow .15s ease, transform .15s ease; }}
+.kpi:hover {{ box-shadow:0 6px 16px rgba(16,24,40,.10); transform:translateY(-1px); }}
+div[data-testid="stPlotlyChart"] {{ padding:10px 12px 4px; }}
+div[data-testid="stPlotlyChart"]:hover, div[data-testid="stDataFrame"]:hover {{ box-shadow:0 4px 14px rgba(16,24,40,.08); }}
+div[role="tablist"] {{ background:#fff; border:1px solid var(--line); border-radius:12px; padding:4px; gap:4px;
+  box-shadow:0 1px 3px rgba(16,24,40,.05); margin-bottom:10px; overflow-x:auto; }}
+div[role="tablist"] [role="tab"] {{ border-radius:8px; padding:8px 14px; white-space:nowrap; }}
+div[role="tablist"] [role="tab"]:hover {{ background:#F1F5FB; color:var(--navy); }}
+div[role="tablist"] [role="tab"][aria-selected="true"] {{ background:{NAVY}; color:#fff; }}
+div[role="tablist"] [role="tab"][aria-selected="true"] * {{ color:#fff !important; }}
+div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] {{ display:none; }}
+div[data-testid="stTextInput"] input {{ border-radius:10px; }}
+.sheets {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }}
+.sheet {{ display:flex; gap:10px; align-items:center; background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px 14px;
+  box-shadow:0 1px 3px rgba(16,24,40,.05); }}
+.sheet .ic {{ width:30px; height:30px; border-radius:8px; background:#E8F5EC; color:#1D6F42; display:flex; align-items:center; justify-content:center; font-size:1rem; }}
+.sheet .n {{ font-weight:650; color:var(--ink); font-size:.88rem; }}
+.sheet .r {{ font-size:.74rem; color:var(--mute); }}
 </style>
 """
 
@@ -198,6 +218,12 @@ def header(name: str, info: dict, dd: pd.Timestamp, rag: str, sv: float, chips: 
     chip_html = "".join(f'<span class="chip {k}">{_e(t)}</span>' for k, t in chips)
     return (f'<div class="hx"><div class="hx-top"><div><div class="eyebrow">Project progress dashboard</div><h1>{_e(name)}</h1>'
             f'<div class="sub">{_e(sub)}</div></div>{status}</div>{tline}{tiles}<div class="chips">{chip_html}</div></div>')
+
+
+def sheet_list(sheets: list[tuple[str, int]]) -> str:
+    return '<div class="sheets">' + "".join(
+        f'<div class="sheet"><span class="ic">▦</span><div><div class="n">{_e(n)}</div><div class="r">{r:,} rows</div></div></div>'
+        for n, r in sheets) + "</div>"
 
 
 def insight_cards(cards: list[tuple[str, str]]) -> str:
