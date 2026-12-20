@@ -91,8 +91,34 @@ def show_table(df: pd.DataFrame, cfg: Config, key: str, height: int | None = Non
         st.caption(f"Showing the first {max_rows:,} of {len(df):,} rows - the Excel report contains all rows.")
 
 
+PLOT_CONFIG = {
+    "displaylogo": False,
+    "displayModeBar": "hover",
+    "modeBarButtonsToRemove": ["lasso2d", "select2d", "autoScale2d"],
+    "toImageButtonOptions": {"format": "png", "scale": 2, "filename": "p6_dashboard_chart"},
+}
+
+
 def plot(fig, key: str) -> None:
-    st.plotly_chart(fig, width="stretch", key=key)
+    st.plotly_chart(fig, width="stretch", key=key, config=PLOT_CONFIG)
+
+
+def ms(label: str, options, key: str, **kw):
+    """multiselect that drops stale selections when its options change."""
+    options = list(options)
+    if key in st.session_state:
+        st.session_state[key] = [v for v in st.session_state[key] if v in options]
+    return st.sidebar.multiselect(label, options, key=key, **kw)
+
+
+FILTER_KEYS = ["f_wbs", "f_sub", "f_cv", "f_dv", "f_rt", "f_res", "f_st"]
+
+
+def reset_filters() -> None:
+    for k in FILTER_KEYS:
+        st.session_state[k] = []
+    st.session_state["f_ct"] = "(all)"
+    st.session_state["f_period_on"] = False
 
 
 @st.cache_data(show_spinner="Reading XER file…", max_entries=4)
@@ -168,36 +194,42 @@ dd = pd.Timestamp(st.sidebar.date_input("Data / status date", value=default_dd,
 
 # =============================================================================== sidebar: filters
 st.sidebar.markdown(ui.side_heading("Filters"), unsafe_allow_html=True)
+reset_slot = st.sidebar.empty()
 a0, codes0, asg0 = pdata.acts, pdata.codes, pdata.assign
 flt = Filters()
-flt.wbs = st.sidebar.multiselect("WBS", sorted(a0.wbs_l1.unique()))
+flt.wbs = ms("WBS", sorted(a0.wbs_l1.unique()), "f_wbs", placeholder="All WBS")
 sub_opts = sorted((a0[a0.wbs_l1.isin(flt.wbs)] if flt.wbs else a0).sub_wbs.unique())
-flt.sub_wbs = st.sidebar.multiselect("Sub-WBS", sub_opts)
+flt.sub_wbs = ms("Sub-WBS", sub_opts, "f_sub", placeholder="All sub-WBS")
 code_types = sorted(codes0.code_type.unique()) if not codes0.empty else []
 if code_types:
-    ct = st.sidebar.selectbox("Activity code type", ["(all)"] + code_types)
+    ct = st.sidebar.selectbox("Activity code type", ["(all)"] + code_types, key="f_ct")
     if ct != "(all)":
         flt.code_type = ct
-        flt.code_values = st.sidebar.multiselect("Activity code values", sorted(codes0.loc[codes0.code_type == ct, "code_value"].unique()))
+        flt.code_values = ms("Activity code values", sorted(codes0.loc[codes0.code_type == ct, "code_value"].unique()), "f_cv", placeholder="All values")
     guess = next((i for i, t in enumerate(code_types) if any(k in t.lower() for k in ("discipline", "disc", "trade", "work division", "division", "craft"))), None)
     dt_choice = st.sidebar.selectbox("Discipline code type", ["(none)"] + code_types, index=(guess + 1) if guess is not None else 0,
                                      help="Choose which activity-code type represents the discipline (auto-picked from names like Discipline / Trade / Work Division).")
     if dt_choice != "(none)":
         flt.disc_type = dt_choice
-        flt.disc_values = st.sidebar.multiselect("Discipline", sorted(codes0.loc[codes0.code_type == dt_choice, "code_value"].unique()))
+        flt.disc_values = ms("Discipline", sorted(codes0.loc[codes0.code_type == dt_choice, "code_value"].unique()), "f_dv", placeholder="All disciplines")
 else:
     st.sidebar.caption("No activity codes in this file.")
 if not asg0.empty:
-    flt.rsrc_types = st.sidebar.multiselect("Resource type", sorted(asg0.rsrc_type.unique()))
-    flt.resources = st.sidebar.multiselect("Resource", sorted(asg0.resource.unique()))
-flt.statuses = st.sidebar.multiselect("Activity status", STATUS_ORDER)
-if st.sidebar.checkbox("Filter by date period"):
+    flt.rsrc_types = ms("Resource type", sorted(asg0.rsrc_type.unique()), "f_rt", placeholder="All types")
+    flt.resources = ms("Resource", sorted(asg0.resource.unique()), "f_res", placeholder="All resources")
+flt.statuses = ms("Activity status", STATUS_ORDER, "f_st", placeholder="All statuses")
+if st.sidebar.checkbox("Filter by date period", key="f_period_on"):
     lo = pd.concat([a0.ref_start, a0.act_start]).min()
     hi = pd.concat([a0.ref_finish, a0.forecast_finish]).max()
     rng = st.sidebar.date_input("Period (activities active in this window)", value=(lo.date(), hi.date()), min_value=lo.date(), max_value=hi.date())
     if isinstance(rng, (tuple, list)) and len(rng) == 2:
         flt.period = (pd.Timestamp(rng[0]), pd.Timestamp(rng[1]))
 
+_active = bool(flt.wbs or flt.sub_wbs or flt.code_values or flt.disc_values or flt.resources or flt.rsrc_types or flt.statuses or flt.period)
+if _active:
+    reset_slot.button("✕ Reset all filters", on_click=reset_filters, width="stretch")
+else:
+    reset_slot.caption("No filters applied - showing the whole project.")
 st.sidebar.markdown(ui.side_heading("Method"), unsafe_allow_html=True)
 with st.sidebar.expander("Calculation settings"):
     basis_opts = list(WEIGHT_LABELS)
@@ -241,12 +273,28 @@ if K["weight_total"] <= 0:
     st.error("Total weight is zero for this selection (e.g. no budgeted units under the 'units' basis). "
              "Choose another weighting in *Calculation settings*.")
     st.stop()
+notes: list[str] = []
 if basis == "units" and asg_f.rsrc_type.nunique() > 1:
-    st.warning("Budgeted units mix different resource types (labor hours / equipment / material quantities). "
-               "Weighted % remain valid as relative weights, but unit totals are not directly additive – use the *Resource type* filter for like-for-like views.")
+    notes.append("**Mixed resource units** - budgeted units combine labor hours, equipment and material quantities. Weighted % stay valid as relative "
+                 "weights, but unit totals are not directly additive; use the *Resource type* filter for like-for-like views.")
 n_zero = int((d.weight <= 0).sum())
 if n_zero:
-    st.caption(f"ℹ️ {n_zero:,} activities have zero weight under this basis and do not influence weighted progress (they are still counted).")
+    notes.append(f"**{n_zero:,} activities have zero weight** under the '{WEIGHT_LABELS[basis]}' basis (e.g. no resource assignment), so they do not "
+                 "influence weighted progress. They are still counted in activity totals.")
+if pdata.baseline_used and pdata.baseline_info.get("matched", 0) < pdata.baseline_info.get("total", 0):
+    gap = pdata.baseline_info["total"] - pdata.baseline_info["matched"]
+    notes.append(f"**{gap:,} activities have no baseline match** (by Activity ID) and use the planned dates of the updated file instead.")
+if not pdata.baseline_used:
+    notes.append("**No baseline file** - planned progress uses the P6 target dates of the update, which is not a frozen baseline.")
+if K["float_unknown"]:
+    notes.append(f"**{K['float_unknown']:,} open activities have no total float**, so their criticality is unknown.")
+n_high = int((validation.Severity == "High").sum()) if not validation.empty else 0
+if n_high:
+    notes.append(f"**{n_high} high-severity data-quality checks** raised - see the *Data Validation* tab.")
+if notes:
+    with st.expander(f"ⓘ Data notes ({len(notes)}) - read before reporting", expanded=False):
+        for n_ in notes:
+            st.markdown(f"- {n_}")
 
 tabs = st.tabs(["Executive Summary", "Progress Analysis", "WBS & Codes", "Resources", "Schedule Performance",
                 "Monthly Progress", "Data Validation", "Excel Reports", "AI Insights", "Methodology"])
@@ -276,36 +324,45 @@ with tabs[0]:
                            "M" if K["actual_units"] >= 1e6 else ""), unsafe_allow_html=True)
     st.markdown("<div style='height:6px'></div>", unsafe_allow_html=True)
 
+    # ---- at a glance (insight cards)
+    st.markdown(ui.section("At a glance", "Computed directly from the data - no AI involved"), unsafe_allow_html=True)
+    b = lambda x: f"<b>{ui._e(x)}</b>"  # noqa: E731
+    w = reports["WBS Progress"]
+    cards = [("bad" if K["sv_pp"] < -cfg.behind_pp else "warn" if K["sv_pp"] < -cfg.tolerance_pp else "good",
+              f"Overall progress is {b(num(K['actual_pct'], 1, '%'))} vs {b(num(K['planned_pct'], 1, '%'))} planned "
+              f"({b(num(K['sv_pp'], 1, ' pp'))}, SPI {ui._e(num(K['spi'], 2))}).")]
+    if not w.empty:
+        worst = w.sort_values("Variance (pp)").iloc[0]
+        cards.append(("bad" if worst["Variance (pp)"] < -cfg.behind_pp else "warn",
+                      f"Biggest WBS gap: {b(worst['WBS'])} at {b(num(worst['Variance (pp)'], 1, ' pp'))} "
+                      f"({ui._e(num(worst['Actual %'], 1, '%'))} vs {ui._e(num(worst['Planned %'], 1, '%'))})."))
+    neg_float = int((d[~d.is_completed].tf_days < 0).sum())
+    n_crit, n_near, n_del, n_tot, n_unk = K["critical"], K["near_critical"], K["delayed"], K["total"], K["float_unknown"]
+    cards.append(("bad" if n_crit else "good",
+                  f"{b(f'{n_crit:,}')} open critical activities ({b(f'{neg_float:,}')} with negative float); {n_near:,} near-critical."))
+    cards.append(("warn", f"{b(f'{n_del:,}')} delayed activities ({100 * n_del / n_tot:.0f}% of total)."))
+    if n_unk:
+        cards.append(("info", f"{b(f'{n_unk:,}')} open activities have no total float - criticality unknown."))
+    st.markdown(ui.insight_cards(cards), unsafe_allow_html=True)
+
+    # ---- trend + status
+    st.markdown(ui.section("Progress trend and status"), unsafe_allow_html=True)
     c1, c2 = st.columns([2, 1])
     with c1:
         plot(charts.s_curve(sc, dd), "ex_scurve")
     with c2:
         plot(charts.status_doughnut({"Completed": K["completed"], "In Progress": K["in_progress"], "Not Started": K["not_started"]}), "ex_donut")
-    c3, c4 = st.columns(2)
-    with c3:
-        w = reports["WBS Progress"]
-        plot(charts.planned_actual_bars(w, "WBS", "WBS-wise planned vs actual progress"), "ex_wbs")
-    with c4:
-        dr = reports["Discipline Progress"]
-        if not dr.empty:
-            plot(charts.planned_actual_bars(dr, "Discipline", f"Discipline-wise progress ({flt.disc_type})"), "ex_disc")
-        else:
-            plot(charts.empty("Discipline-wise progress", "Select a Discipline code type in the sidebar (none detected)"), "ex_disc_empty")
 
-    st.markdown(ui.section("Key messages", "Computed directly from the data - no AI involved"), unsafe_allow_html=True)
-    msgs = []
-    msgs.append(f"Overall weighted progress is **{num(K['actual_pct'], 1, '%')}** against **{num(K['planned_pct'], 1, '%')}** planned at the data date "
-                f"(**{num(K['sv_pp'], 1, ' pp')}**, SPI {num(K['spi'], 2)}) – status **{K['rag']}**.")
-    if not w.empty:
-        worst = w.sort_values("Variance (pp)").iloc[0]
-        msgs.append(f"Largest negative WBS variance: **{worst['WBS']}** at {num(worst['Variance (pp)'], 1, ' pp')} ({num(worst['Actual %'], 1, '%')} vs {num(worst['Planned %'], 1, '%')} planned).")
-    neg_float = int((d[~d.is_completed].tf_days < 0).sum())
-    msgs.append(f"**{K['critical']:,}** open critical activities (float ≤ {cfg.critical_float_days:g} d), of which **{neg_float:,}** have negative float; **{K['near_critical']:,}** near-critical.")
-    msgs.append(f"**{K['delayed']:,}** activities are delayed (behind progress, late start/finish, or past planned finish).")
-    if K["float_unknown"]:
-        msgs.append(f"⚠️ {K['float_unknown']:,} open activities have no total float in the file - criticality unknown.")
-    for t in msgs:
-        st.markdown(f"- {t}")
+    # ---- WBS & discipline: full width so labels stay readable
+    st.markdown(ui.section("WBS-wise progress", "Sorted by variance - largest shortfall on top"), unsafe_allow_html=True)
+    plot(charts.planned_actual_bars(w, "WBS", "WBS-wise planned vs actual", tol=cfg.tolerance_pp, behind=cfg.behind_pp), "ex_wbs")
+    dr = reports["Discipline Progress"]
+    st.markdown(ui.section("Discipline-wise progress", f"Code type: {flt.disc_type}" if flt.disc_type else "Pick a Discipline code type in the sidebar"),
+                unsafe_allow_html=True)
+    if not dr.empty:
+        plot(charts.planned_actual_bars(dr, "Discipline", f"Discipline-wise planned vs actual ({flt.disc_type})", tol=cfg.tolerance_pp, behind=cfg.behind_pp), "ex_disc")
+    else:
+        plot(charts.empty("Discipline-wise progress", "Select a Discipline code type in the sidebar (none detected)"), "ex_disc_empty")
 
 # =============================================================================== progress analysis
 with tabs[1]:
