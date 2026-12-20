@@ -296,8 +296,17 @@ if notes:
         for n_ in notes:
             st.markdown(f"- {n_}")
 
-tabs = st.tabs(["Executive Summary", "Progress Analysis", "WBS & Codes", "Resources", "Schedule Performance",
-                "Monthly Progress", "Data Validation", "Excel Reports", "AI Insights", "Methodology"])
+tabs = st.tabs([":material/dashboard: Executive Summary", ":material/trending_up: Progress Analysis", ":material/account_tree: WBS & Codes",
+                ":material/engineering: Resources", ":material/schedule: Schedule Performance", ":material/calendar_month: Monthly Progress",
+                ":material/fact_check: Data Validation", ":material/download: Excel Reports", ":material/auto_awesome: AI Insights",
+                ":material/menu_book: Methodology"])
+
+
+def kpi_row(cards: list[str]) -> None:
+    cols = st.columns(len(cards))
+    for col, card in zip(cols, cards):
+        col.markdown(card, unsafe_allow_html=True)
+    st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 
 # =============================================================================== executive
 with tabs[0]:
@@ -354,7 +363,7 @@ with tabs[0]:
         plot(charts.status_doughnut({"Completed": K["completed"], "In Progress": K["in_progress"], "Not Started": K["not_started"]}), "ex_donut")
 
     # ---- WBS & discipline: full width so labels stay readable
-    st.markdown(ui.section("WBS-wise progress", "Sorted by variance - largest shortfall on top"), unsafe_allow_html=True)
+    st.markdown(ui.section("WBS-wise progress", "Planned vs actual weighted progress per top-level WBS"), unsafe_allow_html=True)
     plot(charts.planned_actual_bars(w, "WBS", "WBS-wise planned vs actual", tol=cfg.tolerance_pp, behind=cfg.behind_pp), "ex_wbs")
     dr = reports["Discipline Progress"]
     st.markdown(ui.section("Discipline-wise progress", f"Code type: {flt.disc_type}" if flt.disc_type else "Pick a Discipline code type in the sidebar"),
@@ -366,48 +375,72 @@ with tabs[0]:
 
 # =============================================================================== progress analysis
 with tabs[1]:
-    st.markdown(ui.section("Overall project progress"), unsafe_allow_html=True)
-    st.caption("Progress is the weighted sum of activity progress. Each activity's actual % follows its own P6 % Complete Type; planned % is linear between baseline/planned dates.")
-    c1, c2 = st.columns([1, 1])
+    sv_acc = ui.RAG_ACCENT.get(K["rag"], ui.GREY)
+    kpi_row([
+        ui.kpi("Planned progress", num(K["planned_pct"], 1), "weighted, to data date", ui.BLUE, "%"),
+        ui.kpi("Actual progress", num(K["actual_pct"], 1), "weighted, as recorded in P6", ui.ORANGE, "%"),
+        ui.kpi("Schedule variance", num(K["sv_pp"], 1), "actual − planned", sv_acc, "pp"),
+        ui.kpi("SPI (progress)", num(K["spi"], 2), "actual ÷ planned", sv_acc),
+    ])
+    st.markdown(ui.section("Overall project progress", "Each activity's actual % follows its own P6 % Complete Type; planned % is linear between baseline dates"),
+                unsafe_allow_html=True)
+    c1, c2 = st.columns([1.5, 1])
     with c1:
-        ov = reports["Overall Progress"].copy()
-        ov["Value"] = ov["Value"].map(lambda v: f"{v:,.2f}" if isinstance(v, float) else str(v))
-        st.dataframe(ov, hide_index=True, width="stretch", key="ov_table")
-    with c2:
         plot(charts.s_curve(sc, dd), "pa_scurve")
         st.caption("Actual curve is reconstructed from actual start/finish dates (a single XER has no progress history).")
-    st.markdown(ui.section("Activity status summary"), unsafe_allow_html=True)
-    show_table(reports["Status Summary"], cfg, "t_status")
-    st.markdown(ui.section("How actual progress was derived"), unsafe_allow_html=True)
-    pb = d.groupby("progress_basis").agg(Activities=("task_id", "size"), Weight=("weight", "sum")).reset_index().rename(columns={"progress_basis": "Basis"})
-    show_table(pb, cfg, "t_basis")
-    st.markdown(ui.section("Planned vs actual variance — all activities"), unsafe_allow_html=True)
-    q = st.text_input("Search Activity ID / name", key="q_var")
+    with c2:
+        ov = reports["Overall Progress"].copy()
+        ov["Value"] = ov["Value"].map(lambda v: f"{v:,.2f}" if isinstance(v, float) else str(v))
+        st.dataframe(ov, hide_index=True, width="stretch", key="ov_table", height=470)
+    c3, c4 = st.columns(2)
+    with c3:
+        st.markdown(ui.section("Activity status summary"), unsafe_allow_html=True)
+        show_table(reports["Status Summary"], cfg, "t_status")
+    with c4:
+        st.markdown(ui.section("How actual progress was derived", "Activities and weight by progress basis"), unsafe_allow_html=True)
+        pb = d.groupby("progress_basis").agg(Activities=("task_id", "size"), Weight=("weight", "sum")).reset_index().rename(columns={"progress_basis": "Basis"})
+        show_table(pb, cfg, "t_basis")
+    st.markdown(ui.section("Planned vs actual variance — all activities", "Search by Activity ID or name; colour shows variance status"), unsafe_allow_html=True)
     var = reports["Planned vs Actual Variance"]
+    q = st.text_input("Search activities", key="q_var", placeholder="Search Activity ID or name…", label_visibility="collapsed")
     if q:
-        m = var["Activity ID"].str.contains(q, case=False, na=False) | var["Activity Name"].str.contains(q, case=False, na=False)
+        m = var["Activity ID"].str.contains(q, case=False, na=False, regex=False) | var["Activity Name"].str.contains(q, case=False, na=False, regex=False)
         var = var[m]
+        st.caption(f"{len(var):,} matching activities")
     show_table(var, cfg, "t_var", height=480)
 
 # =============================================================================== WBS & codes
 with tabs[2]:
-    st.markdown(ui.section("WBS-wise progress"), unsafe_allow_html=True)
-    show_table(reports["WBS Progress"], cfg, "t_wbs")
-    st.markdown(ui.section("Sub-WBS-wise progress"), unsafe_allow_html=True)
+    TOL = {"tol": cfg.tolerance_pp, "behind": cfg.behind_pp}
+    st.markdown(ui.section("WBS-wise progress", "Top-level WBS, weighted"), unsafe_allow_html=True)
+    plot(charts.planned_actual_bars(reports["WBS Progress"], "WBS", "WBS planned vs actual", **TOL), "c_wbs")
+    with st.expander("WBS table", expanded=False):
+        show_table(reports["WBS Progress"], cfg, "t_wbs")
+
+    st.markdown(ui.section("Sub-WBS-wise progress", "Second WBS level"), unsafe_allow_html=True)
     sw = reports["Sub-WBS Progress"]
-    show_table(sw, cfg, "t_subwbs")
-    if not sw.empty:
-        plot(charts.planned_actual_bars(sw.assign(**{"Sub-WBS": sw["WBS"] + " › " + sw["Sub-WBS"].str.split(" › ").str[-1]}), "Sub-WBS", "Sub-WBS planned vs actual"), "c_subwbs")
-    st.markdown(ui.section("Activity code-wise progress"), unsafe_allow_html=True)
+    if sw.empty:
+        st.info("No Sub-WBS levels in this selection.")
+    else:
+        plot(charts.planned_actual_bars(sw.assign(**{"Sub-WBS": sw["Sub-WBS"].str.split(" › ").str[-1]}), "Sub-WBS", "Sub-WBS planned vs actual", **TOL), "c_subwbs")
+        with st.expander("Sub-WBS table", expanded=False):
+            show_table(sw, cfg, "t_subwbs")
+
+    st.markdown(ui.section("Activity code-wise progress", "Choose any activity code type"), unsafe_allow_html=True)
     cp = reports["Activity Code Progress"]
     if cp.empty:
         st.info("No activity codes in this selection/file.")
     else:
-        ctype = st.selectbox("Code type", sorted(cp["Code Type"].unique()), index=0, key="codetype_tab")
+        types = sorted(cp["Code Type"].unique())
+        ctype = st.selectbox("Code type", types, index=types.index(flt.disc_type) if flt.disc_type in types else 0, key="codetype_tab")
         sub = cp[cp["Code Type"] == ctype]
-        show_table(sub, cfg, "t_codes")
-        plot(charts.planned_actual_bars(sub, "Code Value", f"{ctype}: planned vs actual"), "c_codes")
-    st.markdown(ui.section("Discipline-wise progress"), unsafe_allow_html=True)
+        plot(charts.planned_actual_bars(sub, "Code Value", f"{ctype}: planned vs actual", top=30, **TOL), "c_codes")
+        if len(sub) > 30:
+            st.caption(f"Chart shows the 30 values with the largest shortfall of {len(sub):,}; the table lists all.")
+        with st.expander(f"{ctype} table", expanded=False):
+            show_table(sub, cfg, "t_codes")
+
+    st.markdown(ui.section("Discipline-wise progress", f"Code type: {flt.disc_type}" if flt.disc_type else None), unsafe_allow_html=True)
     dsc = reports["Discipline Progress"]
     if dsc.empty:
         st.info("Pick a Discipline code type in the sidebar to enable this view.")
@@ -417,42 +450,52 @@ with tabs[2]:
 # =============================================================================== resources
 with tabs[3]:
     rr = reports["Resource Analysis"]
-    st.markdown(ui.section("Resource-wise analysis"), unsafe_allow_html=True)
     if rr.empty:
         st.info("No resource assignments for this selection.")
     else:
+        bu, au, ru = rr["Budget Units"].sum(), rr["Actual Units"].sum(), rr["Remaining Units"].sum()
+        kpi_row([
+            ui.kpi("Resources", f"{len(rr):,}", f"{len(asg_f):,} assignments", ui.NAVY),
+            ui.kpi("Budget units", ui.fmt(bu / 1e6, 2) if bu >= 1e6 else ui.fmt(bu, 0), "target units", ui.BLUE, "M" if bu >= 1e6 else ""),
+            ui.kpi("Actual units", ui.fmt(au / 1e6, 2) if au >= 1e6 else ui.fmt(au, 0), f"{100 * au / bu:.0f}% of budget" if bu else "", ui.ORANGE, "M" if au >= 1e6 else ""),
+            ui.kpi("Remaining units", ui.fmt(ru / 1e6, 2) if ru >= 1e6 else ui.fmt(ru, 0), "to complete", ui.GREY, "M" if ru >= 1e6 else ""),
+        ])
+        st.markdown(ui.section("Resource utilisation", "Consumed vs remaining against budget"), unsafe_allow_html=True)
+        plot(charts.resource_chart(rr), "res_util")
+        st.markdown(ui.section("Resource progress", "Top 15 resources by budget, weighted planned vs actual"), unsafe_allow_html=True)
+        plot(charts.planned_actual_bars(rr.head(15), "Resource", "Resource planned vs actual", tol=cfg.tolerance_pp, behind=cfg.behind_pp), "res_prog")
+        st.markdown(ui.section("Resource-wise analysis"), unsafe_allow_html=True)
         st.caption("Planned-to-date = budget × planned %; Earned = budget × actual %; Consumed % = actual units ÷ budget units. "
                    "Compare 'Actual %' (weighted progress) with 'Units Consumed %' to spot over/under-consumption relative to progress.")
         show_table(rr, cfg, "t_res")
-        c1, c2 = st.columns(2)
-        with c1:
-            plot(charts.resource_chart(rr), "res_util")
-        with c2:
-            plot(charts.planned_actual_bars(rr.head(15), "Resource", "Resource progress: planned vs actual (top 15 by budget)"), "res_prog")
 
 # =============================================================================== schedule performance
 with tabs[4]:
     openx = d[~d.is_completed]
-    m = st.columns(6)
-    m[0].metric("Behind schedule", int(d.behind.sum()), border=True)
-    m[1].metric("Late / not started", int(d.late_start.sum()), border=True)
-    m[2].metric("Finish later than baseline", int(d.late_finish.sum()), border=True)
-    m[3].metric("Negative variance", int((d.sv_pp < -cfg.tolerance_pp).sum()), border=True)
-    m[4].metric("Critical", int(d.critical.sum()), border=True)
-    m[5].metric("Near-critical", int(d.near_critical.sum()), border=True)
+    kpi_row([
+        ui.kpi("Behind schedule", f"{int(d.behind.sum()):,}", "progress below plan", ui.BAD),
+        ui.kpi("Late / not started", f"{int(d.late_start.sum()):,}", "planned start passed", ui.WARN),
+        ui.kpi("Finish > baseline", f"{int(d.late_finish.sum()):,}", "later than baseline finish", ui.WARN),
+        ui.kpi("Negative variance", f"{int((d.sv_pp < -cfg.tolerance_pp).sum()):,}", f"below −{cfg.tolerance_pp:g} pp", ui.ORANGE),
+        ui.kpi("Critical", f"{int(d.critical.sum()):,}", "total float ≤ 0 d", ui.BAD),
+        ui.kpi("Near-critical", f"{int(d.near_critical.sum()):,}", "low total float", ui.WARN),
+    ])
     f1, f2, f3 = charts.delay_charts(d)
+    st.markdown(ui.section("Delays", "Where the programme is slipping and why"), unsafe_allow_html=True)
     c1, c2 = st.columns([3, 2])
     with c1:
         plot(f1, "sp_top")
     with c2:
         plot(f2, "sp_reasons")
-    plot(f3, "sp_wbs")
     k1, k2 = charts.critical_charts(d)
-    c3, c4 = st.columns(2)
-    with c3:
+    c5, c6 = st.columns(2)
+    with c5:
+        plot(f3, "sp_wbs")
+    with c6:
         plot(k1, "sp_crit")
-    with c4:
-        plot(k2, "sp_float")
+    st.markdown(ui.section("Float", "Total float of open activities"), unsafe_allow_html=True)
+    plot(k2, "sp_float")
+    st.markdown(ui.section("Activity lists"), unsafe_allow_html=True)
     t = st.tabs(["Delayed", "Behind schedule", "Late start", "Finish later than baseline", "Critical & near-critical"])
     with t[0]:
         show_table(reports["Delayed Activities"], cfg, "t_delayed", height=420)
@@ -468,22 +511,40 @@ with tabs[4]:
 # =============================================================================== monthly
 with tabs[5]:
     mt = reports["Monthly Progress"]
-    plot(charts.monthly_chart(mt), "mo_chart")
-    show_table(mt, cfg, "t_month")
+    if not mt.empty:
+        cur = mt[pd.to_datetime(mt["Month"], format="%b-%Y").dt.to_period("M") == pd.Timestamp(dd).to_period("M")]
+        last = cur.iloc[0] if not cur.empty else None
+        best = mt.loc[mt["Actual % (month)"].idxmax()]
+        kpi_row([
+            ui.kpi("Months in programme", f"{len(mt):,}", f"{mt['Month'].iloc[0]} → {mt['Month'].iloc[-1]}", ui.NAVY),
+            ui.kpi("Planned this month", num(last["Planned % (month)"] if last is not None else None, 2), f"{dd:%b %Y}", ui.BLUE, "%"),
+            ui.kpi("Actual this month", num(last["Actual % (month)"] if last is not None else None, 2), f"{dd:%b %Y}, to data date", ui.ORANGE, "%"),
+            ui.kpi("Best actual month", num(best["Actual % (month)"], 2), str(best["Month"]), ui.GOOD, "%"),
+        ])
+    st.markdown(ui.section("Monthly progress", "Planned = weighted baseline progress per month · Actual = reconstructed from actual dates"), unsafe_allow_html=True)
+    c1, c2 = st.columns(2)
+    with c1:
+        plot(charts.monthly_chart(mt), "mo_chart")
+    with c2:
+        plot(charts.monthly_cumulative(mt), "mo_cum")
     info = mres[1] if mres else {}
-    st.caption("Planned = weighted baseline/planned progress per month. Actual = reconstructed from actual dates (linear between actual start and finish / data date).")
+    st.markdown(ui.section("Monthly table"), unsafe_allow_html=True)
+    show_table(mt, cfg, "t_month", height=420)
     if info.get("unallocated_activities"):
         st.warning(f"{info['unallocated_activities']:,} activities have progress but no Actual Start, so {info['unallocated_actual_pct']:.2f}% of project progress "
                    "cannot be placed in a month (cumulative actual here is therefore lower than the overall actual %).")
 
 # =============================================================================== validation
 with tabs[6]:
-    st.markdown(ui.section("Data validation"), unsafe_allow_html=True)
-    cA, cB, cC, cD = st.columns(4)
-    cA.metric("High-severity issues", int((validation.Severity == "High").sum()) if not validation.empty else 0, border=True)
-    cB.metric("Medium", int((validation.Severity == "Medium").sum()) if not validation.empty else 0, border=True)
-    cC.metric("Data date (file)", f"{pd.Timestamp(file_dd):%d-%b-%Y}" if file_dd is not None and not pd.isna(file_dd) else "Not found", border=True)
-    cD.metric("Baseline", "Baseline XER" if pdata.baseline_used else "Not supplied", border=True)
+    n_high = int((validation.Severity == "High").sum()) if not validation.empty else 0
+    n_med = int((validation.Severity == "Medium").sum()) if not validation.empty else 0
+    kpi_row([
+        ui.kpi("High-severity issues", f"{n_high:,}", "review before reporting", ui.BAD if n_high else ui.GOOD),
+        ui.kpi("Medium issues", f"{n_med:,}", "may affect accuracy", ui.WARN if n_med else ui.GOOD),
+        ui.kpi("Data date (file)", f"{pd.Timestamp(file_dd):%d %b %Y}" if file_dd is not None and not pd.isna(file_dd) else "Not found", "from the XER", ui.NAVY),
+        ui.kpi("Baseline", "Baseline XER" if pdata.baseline_used else "Not supplied", "planned reference", ui.GOOD if pdata.baseline_used else ui.WARN),
+    ])
+    st.markdown(ui.section("Data validation checks", "Whole project, not just the filtered selection"), unsafe_allow_html=True)
     if validation.empty:
         st.success("No data-quality issues detected by the automated checks.")
     else:
@@ -521,10 +582,13 @@ with tabs[7]:
                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     elif cached:
         st.info("Filters or settings changed since the last build - prepare the workbook again.")
-    st.markdown("**Sheets:** " + ", ".join(k for k, v in reports.items() if not v.empty) + ", Data Validation, Methodology")
+    sheets = [(k, len(v)) for k, v in reports.items() if not v.empty] + [("Data Validation", len(validation)), ("Methodology", len(METHODOLOGY))]
+    st.markdown(ui.section("Workbook contents", f"{len(sheets)} sheets"), unsafe_allow_html=True)
+    st.markdown(ui.sheet_list(sheets), unsafe_allow_html=True)
 
 # =============================================================================== AI
 with tabs[8]:
+    st.markdown(ui.section("AI project-controls assistant", "Powered by Groq · advisory only"), unsafe_allow_html=True)
     st.caption("The AI receives only summary figures and small tables - never the XER file. Its text is advisory; verify against the tables.")
     question = st.text_area("Ask a project-controls question",
                             "Summarise schedule performance, the main drivers of delay, and recommended recovery actions for management.")
